@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Wings — Elite Payroll Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-app: #f1f5f9;
+    --panel-dark: #ffffff;
+    --panel-border: #e2e8f0;
+    
+    --slip-bg: #ffffff;
+    --slip-card: #f8fafc;
+    --slip-text-main: #0f172a;
+    --slip-text-muted: #64748b;
+    --slip-accent: #0ea5e9;
+    --slip-danger: #ef4444;
+    --slip-divider: #cbd5e1;
+    
+    /* DEFAULT THEME COLOR SETTINGS (Teal Dream) */
+    --gross-card-bg: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
+    --gross-card-text-lbl: #ccfbf1;
+    --gross-card-text-val: #ffffff;
+    
+    --net-card-bg: #f4fbf9;
+    --net-card-border: #c3fae8;
+    --net-card-text-head: #0f172a;
+    --net-card-text-sub: #10b981;
+    --net-card-value: #0f766e;
+    
+    --radius-lg: 24px;
+    --radius-md: 14px;
+    --radius-sm: 8px;
+    
+    --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  body {
+    font-family: var(--sans);
+    background-color: var(--bg-app);
+    color: #334155;
+    min-height: 100vh;
+    padding: 2.5rem 1.5rem;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app-container { max-width: 1200px; margin: 0 auto; }
+  
+  .app-header {
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .app-title h1 { font-size: 1.75rem; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
+  .app-title p { font-size: 0.875rem; color: #64748b; margin-top: 4px; }
+
+  .global-controls {
+    background: var(--panel-dark);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius-md);
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  }
+  .control-group { display: flex; flex-direction: column; gap: 0.5rem; }
+  .control-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+  
+  select.control-select, input.control-file {
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius-sm);
+    background-color: #f8fafc;
+    color: #0f172a;
+    cursor: pointer;
+    outline: none;
+    width: 100%;
+  }
+
+  .tabs-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 0.625rem 1.25rem;
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #64748b;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--radius-sm);
+  }
+  .tab:hover { color: #0f172a; background: #e2e8f0; }
+  .tab.active { color: #0f172a; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.1), inset 0 0 0 1px var(--panel-border); }
+  
+  .btn-add-staff {
+    padding: 0.5rem 1rem;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #0284c7;
+    background: rgba(14, 165, 233, 0.1);
+    border: 1px dashed rgba(14, 165, 233, 0.3);
+    border-radius: 20px;
+    cursor: pointer;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.2s;
+  }
+  .btn-add-staff:hover { background: #0284c7; color: #fff; }
+
+  .workspace { display: none; grid-template-columns: 440px 1fr; gap: 2.5rem; align-items: start; }
+  .workspace.visible { display: grid; }
+
+  .editor-panel {
+    background: var(--panel-dark);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  }
+  .panel-section-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-top: 1.75rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px dashed var(--panel-border);
+    padding-bottom: 6px;
+  }
+  .panel-section-title:first-child { margin-top: 0; }
+  
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  .grid-full { grid-column: 1 / -1; }
+  
+  .input-wrapper { display: flex; flex-direction: column; gap: 6px; }
+  .input-wrapper label { font-size: 0.75rem; font-weight: 700; color: #64748b; }
+  .input-wrapper input {
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--panel-border);
+    background: #f8fafc;
+    color: #0f172a;
+    width: 100%;
+    outline: none;
+    transition: all 0.15s;
+  }
+  .input-wrapper input:focus { border-color: #cbd5e1; background: #fff; }
+
+  .action-row { display: flex; gap: 10px; margin-top: 2rem; border-top: 1px solid var(--panel-border); padding-top: 1.5rem; position: sticky; bottom: 0; background: var(--panel-dark); flex-wrap: wrap; }
+  .control-btn {
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--panel-border);
+    background: #f1f5f9;
+    color: #334155;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.15s;
+    flex: 1;
+  }
+  .control-btn:hover { background: #e2e8f0; }
+  .control-btn-primary { background: #10b981; border-color: #10b981; color: #fff; }
+  .control-btn-primary:hover { background: #059669; border-color: #059669; }
+  .control-btn-secondary { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+  .control-btn-secondary:hover { background: #2563eb; border-color: #2563eb; }
+  .control-btn-danger { background: #ef4444; border-color: #ef4444; color: #fff; }
+  .control-btn-danger:hover { background: #dc2626; border-color: #dc2626; }
+  .control-btn-archive { background: #0ea5e9; border-color: #0ea5e9; color: #fff; grid-column: span 2; width: 100%; margin-bottom: 5px; }
+  .control-btn-archive:hover { background: #0284c7; border-color: #0284c7; }
+  .control-btn-reset { flex: 0 0 auto; padding: 0.75rem; color: #ef4444; }
+  .control-btn-reset:hover { background: rgba(239, 68, 68, 0.1); }
+
+  .preview-container { display: flex; justify-content: center; position: sticky; top: 20px; }
+  
+  .slip-frame {
+    width: 440px;
+    min-width: 440px;
+    background: var(--slip-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius-lg);
+    position: relative;
+    overflow: hidden;
+    padding: 2.25rem 2rem;
+    box-shadow: 0 20px 25px -5px rgba(0,0,0,0.05), 0 10px 10px -5px rgba(0,0,0,0.02);
+  }
+
+  .slip-meta-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+  }
+  .slip-brand-layout { display: flex; align-items: center; gap: 14px; width: 65%; }
+  
+  .slip-logo-wrapper {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+  }
+  .slip-logo-wrapper.has-image { display: flex; }
+  .slip-logo-slot {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  
+  .slip-brand-block {
+    overflow: hidden;
+  }
+  .slip-brand-block h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--slip-text-main);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .slip-brand-block p {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--slip-text-muted);
+    margin-top: 2px;
+  }
+  .slip-date-badge { text-align: right; width: 35%; }
+  .slip-date-badge .month-val {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .slip-date-badge .doc-type {
+    font-size: 0.62rem;
+    color: var(--slip-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-top: 3px;
+  }
+
+  .slip-identity-bar {
+    background: var(--slip-card);
+    padding: 1.25rem;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border: 1px solid var(--panel-border);
+    margin-bottom: 2rem;
+  }
+  .slip-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #0f172a;
+    border: 1px solid var(--panel-border);
+  }
+  .slip-id-text { overflow: hidden; }
+  .slip-id-text .user-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--slip-text-main);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .slip-id-text .user-role {
+    font-size: 0.75rem;
+    color: var(--slip-text-muted);
+    margin-top: 1px;
+  }
+  .slip-status-tag {
+    margin-left: auto;
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #0284c7;
+    background: rgba(14, 165, 233, 0.1);
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid rgba(14, 165, 233, 0.2);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .slip-section-heading {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--slip-text-muted);
+    margin-bottom: 0.75rem;
+    padding-left: 4px;
+  }
+  
+  .slip-items-group {
+    background: #f8fafc;
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0;
+    border: 1px solid var(--panel-border);
+    margin-bottom: 1.75rem;
+  }
+
+  .slip-row { display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 1.25rem; }
+  .slip-label { font-size: 0.85rem; color: #475569; font-weight: 500; }
+  
+  .slip-value { 
+    font-size: 0.95rem; 
+    font-weight: 700; 
+    color: var(--slip-text-main); 
+    letter-spacing: -0.01em;
+  }
+  .deduction-val { color: var(--slip-danger); }
+
+  /* DYNAMIC HIGHLIGHT CARD BACKGROUND */
+  .slip-total-gross-card {
+    background: var(--gross-card-bg);
+    border-radius: var(--radius-md);
+    margin: 0.6rem 0.75rem;
+    padding: 1.15rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .slip-total-gross-card .gross-lbl-container {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .slip-total-gross-card .slip-label {
+    color: var(--gross-card-text-lbl);
+    font-weight: 800;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .slip-total-gross-card .gross-subtext {
+    font-size: 0.68rem;
+    color: rgba(255, 255, 255, 0.8);
+    font-weight: 600;
+  }
+  .slip-total-gross-card .gross-val-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .slip-total-gross-card .slip-value {
+    color: var(--gross-card-text-val);
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .slip-total-gross-card .gross-icon {
+    width: 20px;
+    height: 20px;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .slip-net-container {
+    background: var(--net-card-bg);
+    border-radius: var(--radius-md);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--net-card-border);
+    position: relative;
+    margin-top: 2rem;
+    margin-bottom: 1.5rem;
+  }
+  .slip-net-label h4 { 
+    font-size: 0.85rem; 
+    font-weight: 800; 
+    color: var(--net-card-text-head); 
+    text-transform: uppercase; 
+    letter-spacing: 0.05em; 
+  }
+  .slip-net-label p { 
+    font-size: 0.68rem; 
+    color: var(--net-card-text-sub); 
+    font-weight: 700; 
+    margin-top: 1px; 
+  }
+  .slip-net-value { 
+    font-size: 1.35rem; 
+    font-weight: 800; 
+    color: var(--net-card-value); 
+    letter-spacing: -0.01em;
+  }
+
+  .slip-footer-stamp {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 1rem;
+    border-top: 1px solid var(--panel-border);
+  }
+  .slip-footer-stamp span { font-size: 0.62rem; color: var(--slip-text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .secure-icon { width: 14px; height: 14px; color: #10b981; opacity: 0.8; }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  
+  <div class="app-header">
+    <div class="app-title">
+      <h1>Smart Wings Executive Hub</h1>
+      <p>Premium High-Impact Salary Statement Studio</p>
+    </div>
+  </div>
+
+  <div class="global-controls">
+    <div class="control-group">
+      <span class="control-label">Studio Color Theme System:</span>
+      <select class="control-select" id="global-theme-palette" onchange="executeThemeMatrixChange()">
+        <option value="teal">🌊 Creative Studio Teal (Default)</option>
+        <option value="lightgreen">🌿 Eco Light Green</option>
+        <option value="emerald">💎 Deep Emerald</option>
+        <option value="forest">🌲 Forest Premium</option>
+        <option value="glass">🪟 Glassmorphism Clear</option>
+        <option value="aurora">✨ Aurora Gradient</option>
+        <option value="sunset">🌅 Sunset Gold</option>
+        <option value="violet">💜 Violet Storm</option>
+        <option value="obsidian">🖤 Luxury Obsidian Dark</option>
+        <option value="royal">🔷 Corporate Royal Blue</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <span class="control-label">Currency Architecture:</span>
+      <select class="control-select" id="global-currency-format" onchange="triggerGlobalReRender()">
+        <option value="aed-standard">Standard Prefix (AED 3,000)</option>
+        <option value="aed-suffix">Trailing Format (3,000.00 AED)</option>
+        <option value="raw-compact">Numeric Only (3,000)</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <span class="control-label">Select Archive Month:</span>
+      <select class="control-select" id="global-history-month" onchange="loadStatementFromArchive()">
+      </select>
+    </div>
+    <div class="control-group">
+      <span class="control-label">Upload Company Logo:</span>
+      <input type="file" class="control-file" id="global-logo-uploader" accept="image/*" onchange="processLogoUpload(this)">
+    </div>
+    <div class="control-group" id="logo-size-control-group" style="display:none;">
+      <span class="control-label">Logo Size: <span id="logo-size-label">48px</span></span>
+      <input type="range" id="global-logo-size" min="28" max="120" value="48" step="2"
+        style="width:100%;accent-color:#0ea5e9;cursor:pointer;margin-top:4px;"
+        oninput="applyLogoResize(this.value)">
+      <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:#94a3b8;margin-top:2px;">
+        <span>Small</span><span>Medium</span><span>Large</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs-wrapper" id="tabs-track"></div>
+  <div id="workspaces-container"></div>
+
+</div>
+
+<script>
+const dateInstance = new Date();
+const formattedCurrentPeriod = dateInstance.toLocaleString('default', { month: 'long' }) + ' ' + dateInstance.getFullYear();
+
+// Configuration Matrix for Live Styles Update
+const colorThemes = {
+  teal: {
+    grossBg: 'linear-gradient(135deg, #0d9488 0%, #115e59 100%)', grossLbl: '#ccfbf1', grossVal: '#ffffff',
+    netBg: '#f4fbf9', netBorder: '#c3fae8', netHead: '#0f172a', netSub: '#10b981', netVal: '#0f766e'
+  },
+  lightgreen: {
+    grossBg: 'linear-gradient(135deg, #8ce99a 0%, #2b8a3e 100%)', grossLbl: '#e2f9e1', grossVal: '#ffffff',
+    netBg: '#f4fbf4', netBorder: '#d3f9d8', netHead: '#0f172a', netSub: '#40c057', netVal: '#2b8a3e'
+  },
+  emerald: {
+    grossBg: 'linear-gradient(135deg, #059669 0%, #064e3b 100%)', grossLbl: '#a7f3d0', grossVal: '#ffffff',
+    netBg: '#ecfdf5', netBorder: '#6ee7b7', netHead: '#064e3b', netSub: '#059669', netVal: '#047857'
+  },
+  forest: {
+    grossBg: 'linear-gradient(135deg, #16a34a 0%, #14532d 100%)', grossLbl: '#bbf7d0', grossVal: '#f0fdf4',
+    netBg: '#f0fdf4', netBorder: '#86efac', netHead: '#14532d', netSub: '#16a34a', netVal: '#15803d'
+  },
+  glass: {
+    grossBg: 'linear-gradient(135deg, rgba(148,163,184,0.55) 0%, rgba(100,116,139,0.75) 100%)', grossLbl: '#f1f5f9', grossVal: '#ffffff',
+    netBg: 'rgba(248,250,252,0.7)', netBorder: '#cbd5e1', netHead: '#0f172a', netSub: '#475569', netVal: '#334155',
+    slipBg: 'linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(241,245,249,0.9) 100%)',
+    isGlass: true
+  },
+  aurora: {
+    grossBg: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #06b6d4 100%)', grossLbl: '#e0e7ff', grossVal: '#ffffff',
+    netBg: '#f5f3ff', netBorder: '#c4b5fd', netHead: '#1e1b4b', netSub: '#7c3aed', netVal: '#6d28d9'
+  },
+  sunset: {
+    grossBg: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)', grossLbl: '#fef3c7', grossVal: '#ffffff',
+    netBg: '#fffbeb', netBorder: '#fcd34d', netHead: '#78350f', netSub: '#d97706', netVal: '#92400e'
+  },
+  violet: {
+    grossBg: 'linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%)', grossLbl: '#ede9fe', grossVal: '#ffffff',
+    netBg: '#faf5ff', netBorder: '#ddd6fe', netHead: '#2e1065', netSub: '#7c3aed', netVal: '#6d28d9'
+  },
+  obsidian: {
+    grossBg: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)', grossLbl: '#cbd5e1', grossVal: '#f8fafc',
+    netBg: '#f8fafc', netBorder: '#e2e8f0', netHead: '#0f172a', netSub: '#64748b', netVal: '#0f172a'
+  },
+  royal: {
+    grossBg: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)', grossLbl: '#dbeafe', grossVal: '#ffffff',
+    netBg: '#eff6ff', netBorder: '#bfdbfe', netHead: '#1e3a8a', netSub: '#3b82f6', netVal: '#1d4ed8'
+  }
+};
+
+let sharedLabels = {
+  company: 'Smart Wings',
+  month: formattedCurrentPeriod,
+  lblCompSub: 'Executive Statement', 
+  lblDocType: 'Official Ledger', 
+  lblStatus: 'Disbursed', 
+  lblGrossSec: 'Earnings & Incentives Breakdown', 
+  lblSal: 'Base Salary Allotment', 
+  lblComm: 'Performance Commissions', 
+  lblRev: 'Internal Milestone Bonus', 
+  lblOtp: 'Overtime Allocation', 
+  lblGrossTot: 'Total Gross Accumulation', 
+  lblDedSec: 'Reconciliation & Deductions', 
+  lblAdv: 'Salary Advance Drawdown', 
+  lblOded: 'Alternative Deductions', 
+  lblNetHead: 'Net Remittance', 
+  lblNetSub: 'Successfully Confirmed'
+};
+
+let employees = [
+  { id: 'hamdan',      name: 'Hamdan',      role: 'Smart Wings Staff', salary: 3000, commission: 150, review: 50,  otp: 0,   extraLabel: '', extraAmt: 0, advance: 2000, advanceStr: '1000+1000',   otherDed: 0 },
+  { id: 'shuhaib',     name: 'Shuhaib',     role: 'Smart Wings Staff', salary: 2500, commission: 150, review: 200, otp: 0,   extraLabel: '', extraAmt: 0, advance: 1000, advanceStr: '1000',          otherDed: 0 },
+  { id: 'nazrudheen',  name: 'Nazrudheen',  role: 'Smart Wings Staff', salary: 2000, commission: 0,   review: 225, otp: 0,   extraLabel: '', extraAmt: 0, advance: 1800, advanceStr: '800+1000',      otherDed: 0 },
+  { id: 'fazil',       name: 'Md Fazil',    role: 'Smart Wings Staff', salary: 1800, commission: 0,   review: 50,  otp: 200, extraLabel: '', extraAmt: 0, advance: 1800, advanceStr: '600+200+1000',  otherDed: 0 },
+  { id: 'shahbas',     name: 'Shahbas',     role: 'Smart Wings Staff', salary: 2800, commission: 50,  review: 25,  otp: 200, extraLabel: '', extraAmt: 0, advance: 2000, advanceStr: '1000+1000',     otherDed: 0 }
+];
+
+let fallbackDefaults = {};
+let uploadedLogoDataUrl = "";
+
+function trackDefaults() {
+  employees.forEach(e => { fallbackDefaults[e.id] = { ...e }; });
+}
+
+function executeThemeMatrixChange() {
+  const chosenPalette = document.getElementById('global-theme-palette').value;
+  const roots = document.documentElement.style;
+  const theme = colorThemes[chosenPalette] || colorThemes.teal;
+  
+  roots.setProperty('--gross-card-bg', theme.grossBg);
+  roots.setProperty('--gross-card-text-lbl', theme.grossLbl);
+  roots.setProperty('--gross-card-text-val', theme.grossVal);
+  roots.setProperty('--net-card-bg', theme.netBg);
+  roots.setProperty('--net-card-border', theme.netBorder);
+  roots.setProperty('--net-card-text-head', theme.netHead);
+  roots.setProperty('--net-card-text-sub', theme.netSub);
+  roots.setProperty('--net-card-value', theme.netVal);
+
+  // Glass theme: apply backdrop-filter & special slip bg
+  document.querySelectorAll('.slip-frame').forEach(frame => {
+    if (theme.isGlass) {
+      frame.style.backdropFilter = 'blur(16px)';
+      frame.style.background = theme.slipBg || 'rgba(255,255,255,0.8)';
+      frame.style.border = '1px solid rgba(255,255,255,0.4)';
+    } else {
+      frame.style.backdropFilter = '';
+      frame.style.background = '';
+      frame.style.border = '';
+    }
+  });
+}
+
+function applyLogoResize(val) {
+  const px = parseInt(val);
+  document.getElementById('logo-size-label').textContent = px + 'px';
+  document.querySelectorAll('.slip-logo-wrapper').forEach(wrap => {
+    wrap.style.width = px + 'px';
+    wrap.style.height = px + 'px';
+    wrap.style.minWidth = px + 'px';
+  });
+}
+
+function formatMetric(value) {
+  const config = document.getElementById('global-currency-format').value;
+  const standardNum = Math.round(value).toLocaleString();
+  if (config === 'aed-standard') return `AED ${standardNum}`;
+  if (config === 'aed-suffix') return `${standardNum}.00 AED`;
+  return standardNum;
+}
+
+function fetchInitials(fullName) {
+  if (!fullName || !fullName.trim()) return '??';
+  return fullName.trim().split(/\s+/).map(chunk => chunk[0]).join('').toUpperCase().slice(0, 2);
+}
+
+function processLogoUpload(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      uploadedLogoDataUrl = e.target.result;
+      document.querySelectorAll('.slip-logo-wrapper').forEach(wrap => {
+        wrap.classList.add('has-image');
+      });
+      document.querySelectorAll('.slip-logo-slot').forEach(img => {
+        img.src = uploadedLogoDataUrl;
+      });
+      // Show the logo size slider
+      document.getElementById('logo-size-control-group').style.display = '';
+      // Apply current slider value immediately
+      const currentSize = document.getElementById('global-logo-size').value;
+      applyLogoResize(currentSize);
+    }
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+function appendNewEmployee() {
+  const customId = 'staff_' + Date.now();
+  const freshRecord = {
+    id: customId, name: 'New Employee', role: 'Smart Wings Staff',
+    salary: 2000, commission: 0, review: 0, otp: 0, extraLabel: '', extraAmt: 0, advance: 0, advanceStr: '', otherDed: 0
+  };
+  
+  employees.push(freshRecord);
+  fallbackDefaults[customId] = { ...freshRecord };
+  
+  initializeDomNodes();
+  executeTabSwitch(customId);
+}
+
+function dropEmployeeRecord(eid) {
+  if (employees.length <= 1) {
+    alert("Operation Denied: Workspace tracking engine requires at least one profile module.");
+    return;
+  }
+  if (confirm("Are you sure you want to completely delete this employee entry?")) {
+    const contextIdx = employees.findIndex(emp => emp.id === eid);
+    employees.splice(contextIdx, 1);
+    
+    let fallbackNode = employees[contextIdx - 1]?.id || employees[0]?.id;
+    initializeDomNodes();
+    executeTabSwitch(fallbackNode);
+  }
+}
+
+function syncSharedVariables(sourceEid) {
+  sharedLabels.company = document.getElementById(`${sourceEid}-val-company`).value;
+  sharedLabels.lblCompSub = document.getElementById(`${sourceEid}-val-lblCompSub`).value;
+  sharedLabels.month = document.getElementById(`${sourceEid}-val-month`).value;
+  sharedLabels.lblDocType = document.getElementById(`${sourceEid}-val-lblDocType`).value;
+  sharedLabels.lblStatus = document.getElementById(`${sourceEid}-val-lblStatus`).value;
+  sharedLabels.lblGrossSec = document.getElementById(`${sourceEid}-val-lblGrossSec`).value;
+  sharedLabels.lblSal = document.getElementById(`${sourceEid}-val-lblSal`).value;
+  sharedLabels.lblComm = document.getElementById(`${sourceEid}-val-lblComm`).value;
+  sharedLabels.lblRev = document.getElementById(`${sourceEid}-val-lblRev`).value;
+  sharedLabels.lblOtp = document.getElementById(`${sourceEid}-val-lblOtp`).value;
+  sharedLabels.lblGrossTot = document.getElementById(`${sourceEid}-val-lblGrossTot`).value;
+  sharedLabels.lblDedSec = document.getElementById(`${sourceEid}-val-lblDedSec`).value;
+  sharedLabels.lblAdv = document.getElementById(`${sourceEid}-val-lblAdv`).value;
+  sharedLabels.lblOded = document.getElementById(`${sourceEid}-val-lblOded`).value;
+  sharedLabels.lblNetHead = document.getElementById(`${sourceEid}-val-lblNetHead`).value;
+  sharedLabels.lblNetSub = document.getElementById(`${sourceEid}-val-lblNetSub`).value;
+
+  populateHistoryDropdown();
+
+  employees.forEach(emp => {
+    if (emp.id !== sourceEid) {
+      const targetProps = ['company', 'lblCompSub', 'month', 'lblDocType', 'lblStatus', 'lblGrossSec', 'lblSal', 'lblComm', 'lblRev', 'lblOtp', 'lblGrossTot', 'lblDedSec', 'lblAdv', 'lblOded', 'lblNetHead', 'lblNetSub'];
+      targetProps.forEach(prop => {
+        const field = document.getElementById(`${emp.id}-val-${prop}`);
+        if(field) field.value = sharedLabels[prop];
+      });
+    }
+  });
+}
+
+function initializeDomNodes() {
+  const track = document.getElementById('tabs-track');
+  const frame = document.getElementById('workspaces-container');
+  const currentActive = document.querySelector('.tab.active')?.id?.replace('tab-link-', '') || employees[0]?.id;
+  
+  track.innerHTML = '';
+  frame.innerHTML = '';
+  
+  employees.forEach(emp => {
+    const tabButton = document.createElement('button');
+    tabButton.className = 'tab';
+    tabButton.id = `tab-link-${emp.id}`;
+    tabButton.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> <span id="tab-lbl-text-${emp.id}">${emp.name}</span>`;
+    tabButton.onclick = () => executeTabSwitch(emp.id);
+    track.appendChild(tabButton);
+    
+    frame.innerHTML += buildWorkspaceTemplate(emp);
+  });
+  
+  const addBtn = document.createElement('button');
+  addBtn.className = 'btn-add-staff';
+  addBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Add Entry`;
+  addBtn.onclick = appendNewEmployee;
+  track.appendChild(addBtn);
+  
+  if (document.getElementById(`ws-node-${currentActive}`)) {
+    executeTabSwitch(currentActive);
+  } else if (employees.length > 0) {
+    executeTabSwitch(employees[0].id);
+  }
+}
+
+function buildWorkspaceTemplate(emp) {
+  const eid = emp.id;
+  return `
+  <div class="workspace" id="ws-node-${eid}">
+    <div class="editor-panel">
+      
+      <button class="control-btn control-btn-archive" onclick="saveDataToMonthArchive('${eid}')">💾 Save / Update Month Statement</button>
+
+      <div class="panel-section-title">Identity Parameters</div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Company Name</label><input id="${eid}-val-company" value="${sharedLabels.company}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Company Subtitle</label><input id="${eid}-val-lblCompSub" value="${sharedLabels.lblCompSub}" oninput="runLocalPipeline('${eid}', true)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Staff Name</label><input id="${eid}-val-name" value="${emp.name}" oninput="runLocalPipeline('${eid}', false)"></div>
+        <div class="input-wrapper"><label>Designation Role</label><input id="${eid}-val-role" value="${emp.role}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Target Period</label><input id="${eid}-val-month" value="${sharedLabels.month}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Document Type Tag</label><input id="${eid}-val-lblDocType" value="${sharedLabels.lblDocType}" oninput="runLocalPipeline('${eid}', true)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper grid-full"><label>Status Tag Text</label><input id="${eid}-val-lblStatus" value="${sharedLabels.lblStatus}" oninput="runLocalPipeline('${eid}', true)"></div>
+      </div>
+
+      <div class="panel-section-title">Gross Matrix Config</div>
+      <div class="form-grid">
+        <div class="input-wrapper grid-full"><label>Section Header Text</label><input id="${eid}-val-lblGrossSec" value="${sharedLabels.lblGrossSec}" oninput="runLocalPipeline('${eid}', true)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Base Salary Label</label><input id="${eid}-val-lblSal" value="${sharedLabels.lblSal}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Base Compensation</label><input id="${eid}-val-salary" type="number" value="${emp.salary}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Commission Label</label><input id="${eid}-val-lblComm" value="${sharedLabels.lblComm}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Performance Commissions</label><input id="${eid}-val-commission" type="number" value="${emp.commission}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Bonus Label</label><input id="${eid}-val-lblRev" value="${sharedLabels.lblRev}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Internal Milestone Bonus</label><input id="${eid}-val-review" type="number" value="${emp.review}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Overtime Label</label><input id="${eid}-val-lblOtp" value="${sharedLabels.lblOtp}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Overtime Value</label><input id="${eid}-val-otp" type="number" value="${emp.otp}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Custom Metric Tag</label><input id="${eid}-val-extralbl" value="${emp.extraLabel}" placeholder="Incentive" oninput="runLocalPipeline('${eid}', false)"></div>
+        <div class="input-wrapper"><label>Custom Metric Value</label><input id="${eid}-val-extraamt" type="number" value="${emp.extraAmt}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper grid-full"><label>Total Gross Label</label><input id="${eid}-val-lblGrossTot" value="${sharedLabels.lblGrossTot}" oninput="runLocalPipeline('${eid}', true)"></div>
+      </div>
+
+      <div class="panel-section-title">Deductions Structural Settings</div>
+      <div class="form-grid">
+        <div class="input-wrapper grid-full"><label>Section Header Text</label><input id="${eid}-val-lblDedSec" value="${sharedLabels.lblDedSec}" oninput="runLocalPipeline('${eid}', true)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Advance Label</label><input id="${eid}-val-lblAdv" value="${sharedLabels.lblAdv}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Advance Drawdown</label><input id="${eid}-val-advance" type="number" value="${emp.advance}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper grid-full"><label>Advance Breakdowns</label><input id="${eid}-val-advanceStr" value="${emp.advanceStr}" placeholder="e.g. 1000+1000" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Regulatory Ded. Label</label><input id="${eid}-val-lblOded" value="${sharedLabels.lblOded}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Regulatory Deductions</label><input id="${eid}-val-otherded" type="number" value="${emp.otherDed}" oninput="runLocalPipeline('${eid}', false)"></div>
+      </div>
+
+      <div class="panel-section-title">Net Structural Labels</div>
+      <div class="form-grid">
+        <div class="input-wrapper"><label>Net Title Label</label><input id="${eid}-val-lblNetHead" value="${sharedLabels.lblNetHead}" oninput="runLocalPipeline('${eid}', true)"></div>
+        <div class="input-wrapper"><label>Net Subtitle Label</label><input id="${eid}-val-lblNetSub" value="${sharedLabels.lblNetSub}" oninput="runLocalPipeline('${eid}', true)"></div>
+      </div>
+      
+      <div class="action-row">
+        <button class="control-btn control-btn-reset" title="Reset Config" onclick="wipeLocalToDefault('${eid}')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+        </button>
+        <button class="control-btn control-btn-primary" id="pdf-btn-${eid}" onclick="dispatchPDF('${eid}')">PDF Statement</button>
+        <button class="control-btn control-btn-secondary" id="jpg-btn-${eid}" onclick="dispatchJPG('${eid}')">Capture Image</button>
+        <button class="control-btn control-btn-danger" title="Delete Profile Entry" onclick="dropEmployeeRecord('${eid}')">Delete Profile</button>
+      </div>
+    </div>
+
+    <div class="preview-container">
+      <div class="slip-frame" id="render-target-${eid}">
+        
+        <div class="slip-meta-header">
+          <div class="slip-brand-layout">
+            <div class="slip-logo-wrapper ${uploadedLogoDataUrl ? 'has-image' : ''}" id="${eid}-wrapper-logo">
+              <img class="slip-logo-slot" src="${uploadedLogoDataUrl}" id="${eid}-out-logo" alt="Logo">
+            </div>
+            <div class="slip-brand-block">
+              <h2 id="${eid}-out-comp">${sharedLabels.company}</h2>
+              <p id="${eid}-out-lblCompSub">${sharedLabels.lblCompSub}</p>
+            </div>
+          </div>
+          <div class="slip-date-badge">
+            <div class="month-val" id="${eid}-out-period">${sharedLabels.month}</div>
+            <div class="doc-type" id="${eid}-out-lblDocType">${sharedLabels.lblDocType}</div>
+          </div>
+        </div>
+
+        <div class="slip-identity-bar">
+          <div class="slip-avatar" id="${eid}-out-av">${fetchInitials(emp.name)}</div>
+          <div class="slip-id-text">
+            <div class="user-name" id="${eid}-out-title-name">${emp.name || 'New Profile'}</div>
+            <div class="user-role" id="${eid}-out-title-role">${emp.role}</div>
+          </div>
+          <div class="slip-status-tag" id="${eid}-out-lblStatus">${sharedLabels.lblStatus}</div>
+        </div>
+
+        <div class="slip-section-heading" id="${eid}-out-lblGrossSec">${sharedLabels.lblGrossSec}</div>
+        <div class="slip-items-group">
+          <div class="slip-row"><div class="slip-label" id="${eid}-out-lblSal">${sharedLabels.lblSal}</div><div class="slip-value" id="${eid}-out-sal"></div></div>
+          <div class="slip-row" id="${eid}-block-comm"><div class="slip-label" id="${eid}-out-lblComm">${sharedLabels.lblComm}</div><div class="slip-value" id="${eid}-out-comm"></div></div>
+          <div class="slip-row" id="${eid}-block-rev"><div class="slip-label" id="${eid}-out-lblRev">${sharedLabels.lblRev}</div><div class="slip-value" id="${eid}-out-rev"></div></div>
+          <div class="slip-row" id="${eid}-block-otp"><div class="slip-label" id="${eid}-out-lblOtp">${sharedLabels.lblOtp}</div><div class="slip-value" id="${eid}-out-otp"></div></div>
+          <div class="slip-row" id="${eid}-block-ext"><div class="slip-label" id="${eid}-out-ext-lbl">Extra</div><div class="slip-value" id="${eid}-out-ext-val"></div></div>
+          
+          <div class="slip-total-gross-card">
+            <div class="gross-lbl-container">
+              <span class="slip-label" id="${eid}-out-lblGrossTot">${sharedLabels.lblGrossTot}</span>
+              <span class="gross-subtext">Total Earnings Realized</span>
+            </div>
+            <div class="gross-val-container">
+              <div class="slip-value" id="${eid}-out-gross"></div>
+              <svg class="gross-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="slip-section-heading" id="${eid}-out-lblDedSec">${sharedLabels.lblDedSec}</div>
+        <div class="slip-items-group" id="${eid}-holder-deductions">
+          <div class="slip-row" id="${eid}-block-adv"><div class="slip-label"><span id="${eid}-out-lblAdv">${sharedLabels.lblAdv}</span> (<span id="${eid}-out-adv-str"></span>)</div><div class="slip-value deduction-val" id="${eid}-out-adv-val"></div></div>
+          <div class="slip-row" id="${eid}-block-oded"><div class="slip-label" id="${eid}-out-lblOded">${sharedLabels.lblOded}</div><div class="slip-value deduction-val" id="${eid}-out-oded"></div></div>
+        </div>
+
+        <div class="slip-net-container">
+          <div class="slip-net-label">
+            <h4 id="${eid}-out-lblNetHead">${sharedLabels.lblNetHead}</h4>
+            <p id="${eid}-out-lblNetSub">${sharedLabels.lblNetSub}</p>
+          </div>
+          <div class="slip-net-value" id="${eid}-out-net"></div>
+        </div>
+
+        <div class="slip-footer-stamp">
+          <span id="${eid}-out-foot-meta">${sharedLabels.company} Protected Network</span>
+          <svg class="secure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function runLocalPipeline(eid, shouldSyncGlobal = false) {
+  if (shouldSyncGlobal) {
+    syncSharedVariables(eid);
+  }
+
+  const getNum = field => parseFloat(document.getElementById(`${eid}-val-${field}`).value) || 0;
+  const getStr = field => document.getElementById(`${eid}-val-${field}`).value || '';
+
+  const salary = getNum('salary'), commission = getNum('commission'), review = getNum('review'),
+        otp = getNum('otp'), extraAmt = getNum('extraamt'), advance = getNum('advance'), otherDed = getNum('otherded');
+        
+  const advStr = getStr('advanceStr'), extraLbl = getStr('extralbl') || 'Extra Incentives',
+        name = getStr('name'), role = getStr('role');
+
+  const grossTotal = salary + commission + review + otp + extraAmt;
+  const netRemittance = grossTotal - advance - otherDed;
+
+  employees.forEach(emp => {
+    const id = emp.id;
+    if (id === eid || shouldSyncGlobal) {
+      const compEl = document.getElementById(`${id}-out-comp`); if (compEl) compEl.textContent = sharedLabels.company;
+      const compSubEl = document.getElementById(`${id}-out-lblCompSub`); if (compSubEl) compSubEl.textContent = sharedLabels.lblCompSub;
+      const periodEl = document.getElementById(`${id}-out-period`); if (periodEl) periodEl.textContent = sharedLabels.month;
+      const docTypeEl = document.getElementById(`${id}-out-lblDocType`); if (docTypeEl) docTypeEl.textContent = sharedLabels.lblDocType;
+      const statusEl = document.getElementById(`${id}-out-lblStatus`); if (statusEl) statusEl.textContent = sharedLabels.lblStatus;
+      const grossSecEl = document.getElementById(`${id}-out-lblGrossSec`); if (grossSecEl) grossSecEl.textContent = sharedLabels.lblGrossSec;
+      const salEl = document.getElementById(`${id}-out-lblSal`); if (salEl) salEl.textContent = sharedLabels.lblSal;
+      const commEl = document.getElementById(`${id}-out-lblComm`); if (commEl) commEl.textContent = sharedLabels.lblComm;
+      const revEl = document.getElementById(`${id}-out-lblRev`); if (revEl) revEl.textContent = sharedLabels.lblRev;
+      const otpEl = document.getElementById(`${id}-out-lblOtp`); if (otpEl) otpEl.textContent = sharedLabels.lblOtp;
+      const grossTotEl = document.getElementById(`${id}-out-lblGrossTot`); if (grossTotEl) grossTotEl.textContent = sharedLabels.lblGrossTot;
+      const dedSecEl = document.getElementById(`${id}-out-lblDedSec`); if (dedSecEl) dedSecEl.textContent = sharedLabels.lblDedSec;
+      const advEl = document.getElementById(`${id}-out-lblAdv`); if (advEl) advEl.textContent = sharedLabels.lblAdv;
+      const odedEl = document.getElementById(`${id}-out-lblOded`); if (odedEl) odedEl.textContent = sharedLabels.lblOded;
+      const netHeadEl = document.getElementById(`${id}-out-lblNetHead`); if (netHeadEl) netHeadEl.textContent = sharedLabels.lblNetHead;
+      const netSubEl = document.getElementById(`${id}-out-lblNetSub`); if (netSubEl) netSubEl.textContent = sharedLabels.lblNetSub;
+      const footMetaEl = document.getElementById(`${id}-out-foot-meta`); if (footMetaEl) footMetaEl.textContent = `${sharedLabels.company} Protected Network`;
+      
+      const wrapLogo = document.getElementById(`${id}-wrapper-logo`);
+      const logoEl = document.getElementById(`${id}-out-logo`);
+      if (uploadedLogoDataUrl && wrapLogo && logoEl) {
+        logoEl.src = uploadedLogoDataUrl;
+        wrapLogo.classList.add('has-image');
+      } else if (wrapLogo) {
+        wrapLogo.classList.remove('has-image');
+      }
+    }
+  });
+
+  const avEl = document.getElementById(`${eid}-out-av`); if (avEl) avEl.textContent = fetchInitials(name);
+  const titleNameEl = document.getElementById(`${eid}-out-title-name`); if (titleNameEl) titleNameEl.textContent = name || 'New Profile';
+  const titleRoleEl = document.getElementById(`${eid}-out-title-role`); if (titleRoleEl) titleRoleEl.textContent = role;
+  const outSalEl = document.getElementById(`${eid}-out-sal`); if (outSalEl) outSalEl.textContent = formatMetric(salary);
+  const outCommEl = document.getElementById(`${eid}-out-comm`); if (outCommEl) outCommEl.textContent = formatMetric(commission);
+  const outRevEl = document.getElementById(`${eid}-out-rev`); if (outRevEl) outRevEl.textContent = formatMetric(review);
+  const outOtpEl = document.getElementById(`${eid}-out-otp`); if (outOtpEl) outOtpEl.textContent = formatMetric(otp);
+  const outGrossEl = document.getElementById(`${eid}-out-gross`); if (outGrossEl) outGrossEl.textContent = formatMetric(grossTotal);
+  const advStrEl = document.getElementById(`${eid}-out-adv-str`); if (advStrEl) advStrEl.textContent = advStr || 'Authorized';
+  const advValEl = document.getElementById(`${eid}-out-adv-val`); if (advValEl) advValEl.textContent = `- ${formatMetric(advance)}`;
+  const odedValEl = document.getElementById(`${eid}-out-oded`); if (odedValEl) odedValEl.textContent = `- ${formatMetric(otherDed)}`;
+  const netEl = document.getElementById(`${eid}-out-net`); if (netEl) netEl.textContent = formatMetric(netRemittance);
+  const extLblEl = document.getElementById(`${eid}-out-ext-lbl`); if (extLblEl) extLblEl.textContent = extraLbl;
+  const extValEl = document.getElementById(`${eid}-out-ext-val`); if (extValEl) extValEl.textContent = formatMetric(extraAmt);
+
+  const blockComm = document.getElementById(`${eid}-block-comm`); if (blockComm) blockComm.style.display = commission > 0 ? '' : 'none';
+  const blockRev = document.getElementById(`${eid}-block-rev`); if (blockRev) blockRev.style.display  = review > 0 ? '' : 'none';
+  const blockOtp = document.getElementById(`${eid}-block-otp`); if (blockOtp) blockOtp.style.display   = otp > 0 ? '' : 'none';
+  const blockExt = document.getElementById(`${eid}-block-ext`); if (blockExt) blockExt.style.display   = extraAmt > 0 ? '' : 'none';
+  const blockAdv = document.getElementById(`${eid}-block-adv`); if (blockAdv) blockAdv.style.display   = advance > 0 ? '' : 'none';
+  const blockOded = document.getElementById(`${eid}-block-oded`); if (blockOded) blockOded.style.display  = otherDed > 0 ? '' : 'none';
+  
+  const holderDeductions = document.getElementById(`${eid}-holder-deductions`);
+  if (holderDeductions) holderDeductions.style.display = (advance > 0 || otherDed > 0) ? '' : 'none';
+
+  const tabTitle = document.getElementById(`tab-lbl-text-${eid}`);
+  if (tabTitle) tabTitle.textContent = name || 'New Profile';
+}
+
+function getArchiveKey(monthName) {
+  return 'smartwings_archive_' + monthName.trim().toLowerCase().replace(/\s+/g, '_');
+}
+
+function saveDataToMonthArchive(currentEid) {
+  // Sync sharedLabels from DOM before saving
+  syncSharedVariables(currentEid);
+  const currentMonth = sharedLabels.month;
+
+  // Capture ALL employee data fresh from DOM inputs
+  const employeeSnapshot = employees.map(emp => {
+    const id = emp.id;
+    const g = field => { const el = document.getElementById(`${id}-val-${field}`); return el ? el.value : ''; };
+    const n = field => parseFloat(g(field)) || 0;
+    return {
+      id,
+      name:       g('name'),
+      role:       g('role'),
+      salary:     n('salary'),
+      commission: n('commission'),
+      review:     n('review'),
+      otp:        n('otp'),
+      extraLabel: g('extralbl'),
+      extraAmt:   n('extraamt'),
+      advance:    n('advance'),
+      advanceStr: g('advanceStr'),
+      otherDed:   n('otherded')
+    };
+  });
+
+  // Save UI settings: theme, currency, logo, logo size
+  const uiSettings = {
+    theme:      document.getElementById('global-theme-palette').value,
+    currency:   document.getElementById('global-currency-format').value,
+    logoDataUrl: uploadedLogoDataUrl || '',
+    logoSize:   document.getElementById('global-logo-size').value
+  };
+
+  const dataPayload = {
+    sharedLabels: { ...sharedLabels },
+    employees: employeeSnapshot,
+    uiSettings
+  };
+
+  localStorage.setItem(getArchiveKey(currentMonth), JSON.stringify(dataPayload));
+
+  let savedMonthsList = JSON.parse(localStorage.getItem('smartwings_saved_months_list')) || [];
+  if (!savedMonthsList.includes(currentMonth)) {
+    savedMonthsList.push(currentMonth);
+    localStorage.setItem('smartwings_saved_months_list', JSON.stringify(savedMonthsList));
+  }
+
+  // Non-disruptive visual feedback on the button
+  const btn = document.querySelector(`#ws-node-${currentEid} .control-btn-archive`);
+  if (btn) {
+    const orig = btn.innerHTML;
+    btn.innerHTML = '✅ All Data Saved!';
+    btn.style.background = '#059669';
+    btn.style.borderColor = '#059669';
+    setTimeout(() => { btn.innerHTML = orig; btn.style.background = ''; btn.style.borderColor = ''; }, 2500);
+  }
+
+  populateHistoryDropdown();
+}
+
+function populateHistoryDropdown() {
+  const selectDropdown = document.getElementById('global-history-month');
+  const currentSelectedValue = selectDropdown.value;
+  selectDropdown.innerHTML = '';
+
+  let savedMonthsList = JSON.parse(localStorage.getItem('smartwings_saved_months_list')) || [];
+  
+  if (!savedMonthsList.includes(sharedLabels.month)) {
+    savedMonthsList.unshift(sharedLabels.month);
+  }
+
+  savedMonthsList.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m;
+    opt.textContent = m + (m === formattedCurrentPeriod ? " (Active Stream)" : " (Archived Data)");
+    selectDropdown.appendChild(opt);
+  });
+
+  if (currentSelectedValue && [...selectDropdown.options].some(o => o.value === currentSelectedValue)) {
+    selectDropdown.value = currentSelectedValue;
+  } else {
+    selectDropdown.value = sharedLabels.month;
+  }
+}
+
+function loadStatementFromArchive() {
+  const targetMonth = document.getElementById('global-history-month').value;
+  const rawData = localStorage.getItem(getArchiveKey(targetMonth));
+
+  if (!rawData) {
+    if (targetMonth === formattedCurrentPeriod) {
+      sharedLabels.month = formattedCurrentPeriod;
+      employees = Object.values(fallbackDefaults).map(v => ({ ...v }));
+      initializeDomNodes();
+      triggerGlobalReRender();
+    }
+    return;
+  }
+
+  const archivedPayload = JSON.parse(rawData);
+  sharedLabels = archivedPayload.sharedLabels;
+  employees = archivedPayload.employees;
+
+  // Restore UI settings if saved
+  if (archivedPayload.uiSettings) {
+    const ui = archivedPayload.uiSettings;
+
+    // Restore theme
+    if (ui.theme) {
+      document.getElementById('global-theme-palette').value = ui.theme;
+      executeThemeMatrixChange();
+    }
+
+    // Restore currency format
+    if (ui.currency) {
+      document.getElementById('global-currency-format').value = ui.currency;
+    }
+
+    // Restore logo
+    if (ui.logoDataUrl) {
+      uploadedLogoDataUrl = ui.logoDataUrl;
+      document.getElementById('logo-size-control-group').style.display = '';
+    } else {
+      uploadedLogoDataUrl = '';
+      document.getElementById('logo-size-control-group').style.display = 'none';
+    }
+
+    // Restore logo size
+    if (ui.logoSize) {
+      const sizeSlider = document.getElementById('global-logo-size');
+      sizeSlider.value = ui.logoSize;
+      applyLogoResize(ui.logoSize);
+    }
+  }
+
+  initializeDomNodes();
+  triggerGlobalReRender();
+}
+
+function triggerGlobalReRender() {
+  employees.forEach(emp => {
+    if (document.getElementById(`ws-node-${emp.id}`)) {
+      runLocalPipeline(emp.id, false);
+    }
+  });
+}
+
+function executeTabSwitch(eid) {
+  document.querySelectorAll('.workspace').forEach(w => w.classList.remove('visible'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  
+  const targetWs = document.getElementById(`ws-node-${eid}`);
+  const targetTab = document.getElementById(`tab-link-${eid}`);
+  if (targetWs && targetTab) {
+    targetWs.classList.add('visible');
+    targetTab.classList.add('active');
+    runLocalPipeline(eid, false);
+  }
+}
+
+function wipeLocalToDefault(eid) {
+  const d = fallbackDefaults[eid];
+  if (!d) return;
+  
+  document.getElementById(`${eid}-val-name`).value = d.name;
+  document.getElementById(`${eid}-val-role`).value = d.role;
+  document.getElementById(`${eid}-val-salary`).value = d.salary;
+  document.getElementById(`${eid}-val-commission`).value = d.commission;
+  document.getElementById(`${eid}-val-review`).value = d.review;
+  document.getElementById(`${eid}-val-otp`).value = d.otp;
+  document.getElementById(`${eid}-val-extralbl`).value = d.extraLabel;
+  document.getElementById(`${eid}-val-extraamt`).value = d.extraAmt;
+  document.getElementById(`${eid}-val-advance`).value = d.advance;
+  document.getElementById(`${eid}-val-advanceStr`).value = d.advanceStr;
+  document.getElementById(`${eid}-val-otherded`).value = d.otherDed;
+  
+  runLocalPipeline(eid, false);
+}
+
+/* HIGH-ACCURACY ONE-PAGE PDF ENGINE */
+function dispatchPDF(eid) {
+  const name = document.getElementById(`${eid}-val-name`).value || 'Employee';
+  const targetBtn = document.getElementById(`pdf-btn-${eid}`);
+  targetBtn.textContent = 'Processing...'; targetBtn.disabled = true;
+  
+  const elementToRender = document.getElementById(`render-target-${eid}`);
+
+  // Step 1: Use html2canvas to capture the element at exact real pixel dimensions
+  html2canvas(elementToRender, {
+    scale: 2,
+    useCORS: true,
+    logging: false,
+    letterRendering: true,
+    scrollY: 0,
+    windowWidth: elementToRender.scrollWidth,
+    width: elementToRender.scrollWidth,
+    height: elementToRender.scrollHeight
+  }).then(canvas => {
+    const imgData = canvas.toDataURL('image/jpeg', 1.0);
+
+    // Step 2: Build a custom jsPDF page sized exactly to the canvas — guaranteed single page
+    const canvasWidthPt  = canvas.width  / 2; // scale:2 → divide by 2 for pt at 72dpi equivalent
+    const canvasHeightPt = canvas.height / 2;
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({
+      unit: 'pt',
+      format: [canvasWidthPt, canvasHeightPt],
+      orientation: 'portrait'
+    });
+
+    doc.addImage(imgData, 'JPEG', 0, 0, canvasWidthPt, canvasHeightPt);
+    doc.save(`${name.replace(/\s+/g, '_')}_Statement.pdf`);
+
+    targetBtn.textContent = 'PDF Statement'; targetBtn.disabled = false;
+  }).catch((err) => {
+    console.error("PDF engine error:", err);
+    targetBtn.textContent = 'PDF Statement'; targetBtn.disabled = false;
+  });
+}
+
+function dispatchJPG(eid) {
+  const name = document.getElementById(`${eid}-val-name`).value || 'Employee';
+  const targetBtn = document.getElementById(`jpg-btn-${eid}`);
+  targetBtn.textContent = 'Rendering...'; targetBtn.disabled = true;
+  
+  html2canvas(document.getElementById(`render-target-${eid}`), { scale: 3, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+    const link = document.createElement('a');
+    link.download = `${name.replace(/\s+/g, '_')}_Statement.jpg`;
+    link.href = canvas.toDataURL('image/jpeg', 1.0);
+    link.click();
+    targetBtn.textContent = 'Capture Image'; targetBtn.disabled = false;
+  });
+}
+
+trackDefaults();
+
+// On page load, restore last session if exists
+(function restoreLastSession() {
+  const raw = localStorage.getItem('smartwings_last_session');
+  if (!raw) return;
+  try {
+    const saved = JSON.parse(raw);
+    if (saved.sharedLabels) sharedLabels = saved.sharedLabels;
+    if (saved.employees && saved.employees.length) employees = saved.employees;
+    if (saved.uiSettings) {
+      const ui = saved.uiSettings;
+      if (ui.theme) document.getElementById('global-theme-palette').value = ui.theme;
+      if (ui.currency) document.getElementById('global-currency-format').value = ui.currency;
+      if (ui.logoDataUrl) {
+        uploadedLogoDataUrl = ui.logoDataUrl;
+        document.getElementById('logo-size-control-group').style.display = '';
+      }
+      if (ui.logoSize) document.getElementById('global-logo-size').value = ui.logoSize;
+    }
+  } catch(e) { /* ignore corrupt data */ }
+})();
+
+initializeDomNodes();
+populateHistoryDropdown();
+triggerGlobalReRender();
+executeThemeMatrixChange();
+
+// Apply logo size from slider on load
+applyLogoResize(document.getElementById('global-logo-size').value);
+
+// Auto-save session on every input change (debounced)
+let autoSaveTimer = null;
+document.addEventListener('input', () => {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    const firstEid = employees[0]?.id;
+    if (!firstEid) return;
+    syncSharedVariables(firstEid);
+    const snap = employees.map(emp => {
+      const id = emp.id;
+      const g = f => { const el = document.getElementById(`${id}-val-${f}`); return el ? el.value : ''; };
+      const n = f => parseFloat(g(f)) || 0;
+      return { id, name: g('name'), role: g('role'), salary: n('salary'), commission: n('commission'),
+               review: n('review'), otp: n('otp'), extraLabel: g('extralbl'), extraAmt: n('extraamt'),
+               advance: n('advance'), advanceStr: g('advanceStr'), otherDed: n('otherded') };
+    });
+    const session = {
+      sharedLabels: { ...sharedLabels },
+      employees: snap,
+      uiSettings: {
+        theme: document.getElementById('global-theme-palette').value,
+        currency: document.getElementById('global-currency-format').value,
+        logoDataUrl: uploadedLogoDataUrl || '',
+        logoSize: document.getElementById('global-logo-size').value
+      }
+    };
+    localStorage.setItem('smartwings_last_session', JSON.stringify(session));
+  }, 800);
+});
+</script>
+</body>
+</html>
